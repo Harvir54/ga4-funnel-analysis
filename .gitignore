@@ -1,0 +1,22 @@
+# Credentials and secrets
+profiles.yml
+.env
+# Blocks every .json so a key file can't slip in.
+# If a safe .json is needed later, allow it by name: !path/to/file.json
+*.json
+
+# Local databases
+*.db
+
+# macOS
+.DS_Store
+
+# dbt build output
+target/
+logs/
+dbt_packages/
+
+# Python
+venv/
+.venv/
+__pycache__/
