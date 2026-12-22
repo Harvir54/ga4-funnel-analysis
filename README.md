@@ -28,3 +28,16 @@ Google's public GA4 sample for the Google Merchandise Store, in BigQuery:
 | `docs/` | Decisions log and AI workflow notes |
 | `dashboard/` | Dashboard files and links |
 | `pipeline/` | Python scripts |
+
+## How to run
+
+**Analysis queries:** paste the files in `analysis/` into the BigQuery console and run them in number order.
+
+**dbt models** (needs Python, the `gcloud` CLI and a BigQuery project; the free sandbox works):
+
+1. Install dbt: `pip install dbt-bigquery`
+2. Copy `dbt/profiles.yml.example` to `~/.dbt/profiles.yml` and add your project ID.
+3. Sign in: `gcloud auth application-default login`
+4. From the `dbt/` folder, build the models and run the tests: `dbt build`
+
+Sandbox tables expire after 60 days. Run `dbt build` again to recreate them.
