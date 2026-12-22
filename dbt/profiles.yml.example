@@ -1,0 +1,12 @@
+# Copy to ~/.dbt/profiles.yml and fill in your own project ID.
+# Uses your Google login (oauth), so no key file is needed.
+ga4_funnel:
+  target: dev
+  outputs:
+    dev:
+      type: bigquery
+      method: oauth
+      project: your-gcp-project-id
+      dataset: ga4_funnel
+      location: US # must match the public dataset's location
+      threads: 4

@@ -1,0 +1,15 @@
+name: ga4_funnel
+version: "1.0.0"
+config-version: 2
+
+profile: ga4_funnel
+
+model-paths: ["models"]
+test-paths: ["tests"]
+
+models:
+  ga4_funnel:
+    staging:
+      +materialized: view
+    marts:
+      +materialized: table

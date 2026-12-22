@@ -1,0 +1,32 @@
+version: 2
+
+models:
+  - name: fct_funnel_sessions
+    description: >
+      One row per session, showing how far it got through the ordered funnel
+      view_item -> add_to_cart -> begin_checkout -> purchase. Includes sessions
+      that never viewed an item. Events with no user or session ID are left out.
+    columns:
+      - name: session_key
+        description: user_pseudo_id and session_id joined.
+        data_tests:
+          - unique
+          - not_null
+      - name: session_date
+        description: Date of the session's first event.
+        data_tests:
+          - not_null
+      - name: first_medium
+        description: How the user was first acquired, not this session's own source.
+      - name: view_time
+        description: First view_item, in microseconds. Null if the step was not reached.
+      - name: cart_time
+        description: First add_to_cart at or after view_time.
+      - name: checkout_time
+        description: First begin_checkout at or after cart_time.
+      - name: purchase_time
+        description: First purchase at or after checkout_time.
+      - name: furthest_step
+        description: 0 = no item viewed, 1 = view, 2 = cart, 3 = checkout, 4 = purchase.
+        data_tests:
+          - not_null

@@ -1,0 +1,26 @@
+version: 2
+
+sources:
+  - name: ga4
+    description: Google's public GA4 sample for the Google Merchandise Store.
+    database: bigquery-public-data
+    schema: ga4_obfuscated_sample_ecommerce
+    tables:
+      - name: events
+        identifier: "events_*"
+        description: One table per day, one row per event.
+
+models:
+  - name: stg_ga4__events
+    description: One row per GA4 event, with session fields pulled out of event_params.
+    columns:
+      - name: event_name
+        data_tests:
+          - not_null
+      - name: event_timestamp
+        data_tests:
+          - not_null
+      - name: session_id
+        description: >
+          ga_session_id. Not unique across users, so always pair it with
+          user_pseudo_id. Can be null.
