@@ -33,6 +33,17 @@ Google's public GA4 sample for the Google Merchandise Store, in BigQuery:
 
 **Analysis queries:** paste the files in `analysis/` into the BigQuery console and run them in number order.
 
+| File | What it answers |
+|---|---|
+| `01_exploration.sql` | What is in the data? |
+| `02_ordered_funnel.sql` | Which funnel step loses the most sessions? |
+| `03_funnel_by_segment.sql` | Is the drop worse for some devices, visitors or channels? |
+| `04_checkout_steps.sql` | Where inside checkout do sessions stop? |
+| `05_later_purchases.sql` | Do "lost" users come back and buy later? |
+| `06_funnel_by_category.sql` | Is the drop worse for some product categories? |
+
+**Logic tests:** `python3 -m unittest pipeline/test_funnel_logic.py` checks the funnel SQL on made-up data. It needs no BigQuery access.
+
 **dbt models** (needs Python, the `gcloud` CLI and a BigQuery project; the free sandbox works):
 
 1. Install dbt: `pip install dbt-bigquery`

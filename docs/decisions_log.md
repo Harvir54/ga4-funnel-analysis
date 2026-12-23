@@ -14,6 +14,15 @@ Copy the template for each key decision. Newest first.
 
 ## Decisions
 
+### 2026-12-22: Test the funnel SQL locally on made-up data
+
+- **Question:** How do we know the funnel SQL counts correctly?
+- **Options:** (a) check the BigQuery results by eye, (b) compare the SQL with a separate Python version on made-up data.
+- **Choice:** (b), in `pipeline/test_funnel_logic.py`.
+- **Why:** The real data has no known right answer to compare with. Made-up data can also cover rare cases, like tied timestamps and skipped steps.
+- **Rejected, and why:** (a) would miss a wrong number that still looks believable.
+- **Known limit:** The tests run in SQLite, so they do not cover the part of each query that reads the raw GA4 table.
+
 ### 2026-12-21: Build one session-level dbt table for the funnel
 
 - **Question:** What should the main dbt model contain?
