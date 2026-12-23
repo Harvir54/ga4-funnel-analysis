@@ -167,3 +167,30 @@ class CheckoutSteps(unittest.TestCase):
             ) for number, step in enumerate(steps, 1)]
             actual = [(r["sessions"], r["sessions_any_order"]) for r in db.execute(sql)]
             self.assertEqual(actual, expected)
+
+
+class LaterPurchases(unittest.TestCase):
+    def test_outcome_of_lost_sessions(self):
+        sql = load_query("analysis/05_later_purchases.sql")
+        for events, db in datasets(STEPS):
+            purchases = [(e["user_pseudo_id"], e["event_timestamp"])
+                         for e in events if e["event_name"] == "purchase"]
+            expected = defaultdict(lambda: [0, 0, 0])
+            for (user, _), group in group_events(events, "user_pseudo_id", "session_id").items():
+                reached = furthest_step(group, STEPS)
+                if reached in (0, 4):
+                    continue
+                end = max(e["event_timestamp"] for e in group)
+                if any(e["event_name"] == "purchase" for e in group):
+                    outcome = 0
+                elif any(buyer == user and time > end for buyer, time in purchases):
+                    outcome = 1
+                else:
+                    outcome = 2
+                expected[STEPS[reached - 1]][outcome] += 1
+            rows = db.execute(sql).fetchall()
+            actual = {r["last_step_reached"]: [
+                r["bought_out_of_order"], r["bought_later"], r["no_purchase_seen"]] for r in rows}
+            self.assertEqual(actual, dict(expected))
+            self.assertEqual([r["lost_sessions"] for r in rows],
+                             [sum(actual[r["last_step_reached"]]) for r in rows])
