@@ -149,3 +149,21 @@ class DbtSessionModel(unittest.TestCase):
             self.assertEqual(actual, expected)
             self.assertEqual(len({r["session_key"] for r in rows}), len(rows))
             self.assertEqual(db.execute(order_check).fetchall(), [])
+
+
+class CheckoutSteps(unittest.TestCase):
+    def test_sessions_per_checkout_step(self):
+        sql = load_query("analysis/04_checkout_steps.sql")
+        steps = ["begin_checkout", "add_shipping_info", "add_payment_info", "purchase"]
+        for events, db in datasets(steps):
+            groups = [group for group
+                      in group_events(events, "user_pseudo_id", "session_id").values()
+                      if furthest_step(group, steps) >= 1]
+            if not groups:
+                continue
+            expected = [(
+                sum(furthest_step(group, steps) >= number for group in groups),
+                sum(any(e["event_name"] == step for e in group) for group in groups),
+            ) for number, step in enumerate(steps, 1)]
+            actual = [(r["sessions"], r["sessions_any_order"]) for r in db.execute(sql)]
+            self.assertEqual(actual, expected)
