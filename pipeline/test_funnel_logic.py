@@ -194,3 +194,17 @@ class LaterPurchases(unittest.TestCase):
             self.assertEqual(actual, dict(expected))
             self.assertEqual([r["lost_sessions"] for r in rows],
                              [sum(actual[r["last_step_reached"]]) for r in rows])
+
+
+class FunnelByCategory(unittest.TestCase):
+    def test_step_counts_per_category(self):
+        sql = load_query("analysis/06_funnel_by_category.sql")
+        steps = ["view_item", "add_to_cart", "purchase"]
+        for events, db in datasets(steps):
+            expected = defaultdict(lambda: [0, 0, 0])
+            groups = group_events(events, "user_pseudo_id", "session_id", "item_category")
+            for (_, _, category), group in groups.items():
+                for i in range(furthest_step(group, steps)):
+                    expected[category or "(not set)"][i] += 1
+            actual = {r["category"]: list(r)[1:4] for r in db.execute(sql)}
+            self.assertEqual(actual, dict(expected))
