@@ -41,6 +41,8 @@ Google's public GA4 sample for the Google Merchandise Store, in BigQuery:
 | `04_checkout_steps.sql` | Where inside checkout do sessions stop? |
 | `05_later_purchases.sql` | Do "lost" users come back and buy later? |
 | `06_funnel_by_category.sql` | Is the drop worse for some product categories? |
+| `07_opportunity_sizing.sql` | Which group and step costs the most purchases? |
+| `08_weekly_trend.sql` | Is the funnel stable over time? |
 
 **Logic tests:** `python3 -m unittest pipeline/test_funnel_logic.py` checks the funnel SQL on made-up data. It needs no BigQuery access.
 
