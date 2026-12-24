@@ -1,14 +1,14 @@
 -- 02_ordered_funnel.sql
--- Session-level funnel where steps must happen in order:
--- view_item -> add_to_cart -> begin_checkout -> purchase
--- Replaces the rough version in 01_exploration.sql (Q4), which ignored order.
+-- Session-level funnel: view_item -> add_to_cart -> begin_checkout -> purchase
+-- Q2 is the strict version, where every step must happen in order. Q3 checks the tracking.
+-- Q4 is the main funnel used in the rest of the project.
 --
 -- Session = user_pseudo_id + ga_session_id. ga_session_id alone is not unique across users.
 -- Trade-off: someone who views in one session and buys in a later one is not counted
--- as a conversion here. A per-user funnel would count them.
+-- as a conversion here. 05_later_purchases.sql checks how often that happens.
 
 -- Q1: How many funnel events have no session ID?
--- Q2 leaves these events out, so check the share is small before trusting it.
+-- The other queries leave these events out, so check the share is small first.
 SELECT
   event_name,
   COUNT(*) AS events,
@@ -20,7 +20,7 @@ WHERE event_name IN ('view_item', 'add_to_cart', 'begin_checkout', 'purchase')
 GROUP BY event_name
 ORDER BY events DESC;
 
--- Q2: How many sessions reach each step in order, and where is the biggest drop?
+-- Q2: Strict version. How many sessions do every step, in order?
 -- Each step uses its first event at or after the previous step's time.
 -- ">=" rather than ">" because events can share a timestamp.
 WITH raw_events AS (
@@ -30,7 +30,8 @@ WITH raw_events AS (
     event_name,
     event_timestamp
   FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
-  WHERE event_name IN ('view_item', 'add_to_cart', 'begin_checkout', 'purchase')
+  WHERE _TABLE_SUFFIX BETWEEN '20201126' AND '20210131'
+    AND event_name IN ('view_item', 'add_to_cart', 'begin_checkout', 'purchase')
 ),
 
 events AS (
@@ -126,3 +127,99 @@ FROM funnel AS f
 LEFT JOIN any_order AS a
   ON a.event_name = f.step
 ORDER BY f.step_number;
+
+-- Q3: Was every step tracked for the whole period?
+-- add_to_cart is almost completely missing from 1 to 25 November 2020 (16 to 19 November
+-- have some) and steady from 26 November, so every other funnel query starts there.
+WITH raw_events AS (
+  SELECT
+    user_pseudo_id,
+    (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_id') AS session_id,
+    event_date,
+    event_name
+  FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+  WHERE event_name IN ('view_item', 'add_to_cart', 'begin_checkout', 'purchase')
+),
+
+sessions AS (
+  SELECT
+    user_pseudo_id,
+    session_id,
+    MIN(event_date) AS session_date,
+    MAX(CASE WHEN event_name = 'view_item' THEN 1 ELSE 0 END) AS has_view,
+    MAX(CASE WHEN event_name = 'add_to_cart' THEN 1 ELSE 0 END) AS has_cart,
+    MAX(CASE WHEN event_name = 'begin_checkout' THEN 1 ELSE 0 END) AS has_checkout,
+    MAX(CASE WHEN event_name = 'purchase' THEN 1 ELSE 0 END) AS has_purchase
+  FROM raw_events
+  WHERE user_pseudo_id IS NOT NULL
+    AND session_id IS NOT NULL
+  GROUP BY user_pseudo_id, session_id
+)
+
+SELECT
+  session_date,
+  SUM(has_view) AS view_sessions,
+  SUM(has_cart) AS cart_sessions,
+  SUM(has_checkout) AS checkout_sessions,
+  SUM(CASE WHEN has_checkout = 1 AND has_cart = 0 THEN 1 ELSE 0 END) AS checkouts_without_cart,
+  SUM(has_purchase) AS purchase_sessions
+FROM sessions
+GROUP BY session_date
+ORDER BY session_date;
+
+-- Q4: Main funnel. How many sessions that viewed an item reached each step OR a later one?
+-- A session that checked out counts as past the cart step even if no add_to_cart was recorded.
+WITH raw_events AS (
+  SELECT
+    user_pseudo_id,
+    (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_id') AS session_id,
+    event_name
+  FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN '20201126' AND '20210131'
+    AND event_name IN ('view_item', 'add_to_cart', 'begin_checkout', 'purchase')
+),
+
+sessions AS (
+  SELECT
+    user_pseudo_id,
+    session_id,
+    MAX(CASE WHEN event_name IN ('add_to_cart', 'begin_checkout', 'purchase') THEN 1 ELSE 0 END) AS reached_cart,
+    MAX(CASE WHEN event_name IN ('begin_checkout', 'purchase') THEN 1 ELSE 0 END) AS reached_checkout,
+    MAX(CASE WHEN event_name = 'purchase' THEN 1 ELSE 0 END) AS reached_purchase
+  FROM raw_events
+  WHERE user_pseudo_id IS NOT NULL
+    AND session_id IS NOT NULL
+  GROUP BY user_pseudo_id, session_id
+  HAVING MAX(CASE WHEN event_name = 'view_item' THEN 1 ELSE 0 END) = 1
+),
+
+steps AS (
+  SELECT 1 AS step_number, 'view_item' AS step, COUNT(*) AS sessions,
+    COUNT(DISTINCT user_pseudo_id) AS users
+  FROM sessions
+  UNION ALL
+  SELECT 2, 'add_to_cart', SUM(reached_cart),
+    COUNT(DISTINCT CASE WHEN reached_cart = 1 THEN user_pseudo_id END)
+  FROM sessions
+  UNION ALL
+  SELECT 3, 'begin_checkout', SUM(reached_checkout),
+    COUNT(DISTINCT CASE WHEN reached_checkout = 1 THEN user_pseudo_id END)
+  FROM sessions
+  UNION ALL
+  SELECT 4, 'purchase', SUM(reached_purchase),
+    COUNT(DISTINCT CASE WHEN reached_purchase = 1 THEN user_pseudo_id END)
+  FROM sessions
+)
+
+SELECT
+  step_number,
+  step,
+  sessions,
+  users,
+  LAG(sessions) OVER (ORDER BY step_number) - sessions AS sessions_lost,
+  ROUND(100 * SAFE_DIVIDE(sessions, LAG(sessions) OVER (ORDER BY step_number)), 1)
+    AS pct_of_previous_step,
+  ROUND(100 * SAFE_DIVIDE(sessions, FIRST_VALUE(sessions) OVER (ORDER BY step_number)), 1)
+    AS pct_of_first_step
+FROM steps
+ORDER BY step_number;

@@ -1,85 +1,82 @@
 -- 04_checkout_steps.sql
 -- Where inside checkout do sessions stop?
--- begin_checkout -> add_shipping_info -> add_payment_info -> purchase
+-- begin_checkout -> add_payment_info -> purchase
 --
--- Starts from every session with a begin_checkout, even if it had no earlier
--- view_item or add_to_cart, so the first number can be higher than in 02.
--- If sessions_any_order is much higher than sessions, checkout events often fire
--- out of order or not at all, and the ordered numbers should not be trusted.
+-- Each step means "this step or a later one". Starts from every session with a
+-- begin_checkout, even without a view_item, so the first number is higher than in 02.
+--
+-- add_shipping_info is only reported as a check. It fires in almost every checkout
+-- session, often stamped before begin_checkout, so it does not show who got past shipping.
 
+-- Q1: All checkout sessions.
+-- Starts on 26 November 2020, when add_to_cart tracking became steady (see 02 Q3).
 WITH raw_events AS (
   SELECT
     user_pseudo_id,
     (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_id') AS session_id,
-    event_name,
-    event_timestamp
+    event_name
   FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
-  WHERE event_name IN ('begin_checkout', 'add_shipping_info', 'add_payment_info', 'purchase')
+  WHERE _TABLE_SUFFIX BETWEEN '20201126' AND '20210131'
+    AND event_name IN ('begin_checkout', 'add_shipping_info', 'add_payment_info', 'purchase')
 ),
 
-with_checkout AS (
-  SELECT
-    *,
-    MIN(CASE WHEN event_name = 'begin_checkout' THEN event_timestamp END)
-      OVER (PARTITION BY user_pseudo_id, session_id) AS checkout_time
-  FROM raw_events
-  WHERE user_pseudo_id IS NOT NULL
-    AND session_id IS NOT NULL
-),
-
-with_shipping AS (
-  SELECT
-    *,
-    MIN(CASE WHEN event_name = 'add_shipping_info' AND event_timestamp >= checkout_time THEN event_timestamp END)
-      OVER (PARTITION BY user_pseudo_id, session_id) AS shipping_time
-  FROM with_checkout
-),
-
-with_payment AS (
-  SELECT
-    *,
-    MIN(CASE WHEN event_name = 'add_payment_info' AND event_timestamp >= shipping_time THEN event_timestamp END)
-      OVER (PARTITION BY user_pseudo_id, session_id) AS payment_time
-  FROM with_shipping
-),
-
--- One row per session that began checkout. "has_" ignores order, "reached_" does not.
 sessions AS (
   SELECT
     user_pseudo_id,
     session_id,
-    MAX(CASE WHEN event_name = 'add_shipping_info' THEN 1 ELSE 0 END) AS has_shipping,
-    MAX(CASE WHEN event_name = 'add_payment_info' THEN 1 ELSE 0 END) AS has_payment,
-    MAX(CASE WHEN event_name = 'purchase' THEN 1 ELSE 0 END) AS has_purchase,
-    MAX(CASE WHEN shipping_time IS NOT NULL THEN 1 ELSE 0 END) AS reached_shipping,
-    MAX(CASE WHEN payment_time IS NOT NULL THEN 1 ELSE 0 END) AS reached_payment,
-    MAX(CASE WHEN event_name = 'purchase' AND event_timestamp >= payment_time THEN 1 ELSE 0 END)
-      AS reached_purchase
-  FROM with_payment
-  WHERE checkout_time IS NOT NULL
+    MAX(CASE WHEN event_name = 'add_shipping_info' THEN 1 ELSE 0 END) AS has_shipping_event,
+    MAX(CASE WHEN event_name IN ('add_payment_info', 'purchase') THEN 1 ELSE 0 END) AS reached_payment,
+    MAX(CASE WHEN event_name = 'purchase' THEN 1 ELSE 0 END) AS reached_purchase
+  FROM raw_events
+  WHERE user_pseudo_id IS NOT NULL
+    AND session_id IS NOT NULL
   GROUP BY user_pseudo_id, session_id
-),
-
-steps AS (
-  SELECT 1 AS step_number, 'begin_checkout' AS step, COUNT(*) AS sessions, COUNT(*) AS sessions_any_order
-  FROM sessions
-  UNION ALL
-  SELECT 2, 'add_shipping_info', SUM(reached_shipping), SUM(has_shipping) FROM sessions
-  UNION ALL
-  SELECT 3, 'add_payment_info', SUM(reached_payment), SUM(has_payment) FROM sessions
-  UNION ALL
-  SELECT 4, 'purchase', SUM(reached_purchase), SUM(has_purchase) FROM sessions
+  HAVING MAX(CASE WHEN event_name = 'begin_checkout' THEN 1 ELSE 0 END) = 1
 )
 
 SELECT
-  step_number,
-  step,
-  sessions,
-  sessions_any_order,
-  LAG(sessions) OVER (ORDER BY step_number) - sessions AS sessions_lost,
-  ROUND(100 * SAFE_DIVIDE(sessions, LAG(sessions) OVER (ORDER BY step_number)), 1)
-    AS pct_of_previous_step,
-  ROUND(100 * SAFE_DIVIDE(sessions, FIRST_VALUE(sessions) OVER (ORDER BY step_number)), 1)
-    AS pct_of_checkouts
-FROM steps
-ORDER BY step_number;
+  COUNT(*) AS checkout_sessions,
+  SUM(has_shipping_event) AS sessions_with_shipping_event,
+  SUM(reached_payment) AS payment_sessions,
+  SUM(reached_purchase) AS purchase_sessions,
+  ROUND(100 * SAFE_DIVIDE(SUM(reached_payment), COUNT(*)), 1) AS checkout_to_payment_pct,
+  ROUND(100 * SAFE_DIVIDE(SUM(reached_purchase), SUM(reached_payment)), 1) AS payment_to_purchase_pct
+FROM sessions;
+
+-- Q2: Do new visitors stop at a different point in checkout than returning ones?
+WITH raw_events AS (
+  SELECT
+    user_pseudo_id,
+    (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_id') AS session_id,
+    (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_number') AS session_number,
+    event_name
+  FROM `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_*`
+  WHERE _TABLE_SUFFIX BETWEEN '20201126' AND '20210131'
+    AND event_name IN ('begin_checkout', 'add_shipping_info', 'add_payment_info', 'purchase')
+),
+
+sessions AS (
+  SELECT
+    user_pseudo_id,
+    session_id,
+    CASE WHEN MIN(session_number) = 1 THEN 'new' WHEN MIN(session_number) > 1 THEN 'returning' ELSE '(unknown)' END
+      AS visitor_type,
+    MAX(CASE WHEN event_name IN ('add_payment_info', 'purchase') THEN 1 ELSE 0 END) AS reached_payment,
+    MAX(CASE WHEN event_name = 'purchase' THEN 1 ELSE 0 END) AS reached_purchase
+  FROM raw_events
+  WHERE user_pseudo_id IS NOT NULL
+    AND session_id IS NOT NULL
+  GROUP BY user_pseudo_id, session_id
+  HAVING MAX(CASE WHEN event_name = 'begin_checkout' THEN 1 ELSE 0 END) = 1
+)
+
+SELECT
+  visitor_type,
+  COUNT(*) AS checkout_sessions,
+  SUM(reached_payment) AS payment_sessions,
+  SUM(reached_purchase) AS purchase_sessions,
+  ROUND(100 * SAFE_DIVIDE(SUM(reached_payment), COUNT(*)), 1) AS checkout_to_payment_pct,
+  ROUND(100 * SAFE_DIVIDE(SUM(reached_purchase), SUM(reached_payment)), 1) AS payment_to_purchase_pct
+FROM sessions
+GROUP BY visitor_type
+ORDER BY checkout_sessions DESC;

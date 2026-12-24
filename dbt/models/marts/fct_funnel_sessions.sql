@@ -1,34 +1,8 @@
--- Each step's time is its first event at or after the previous step's time.
--- ">=" rather than ">" because events can share a timestamp.
-
-with with_view as (
-    select
-        *,
-        min(case when event_name = 'view_item' then event_timestamp end)
-            over (partition by user_pseudo_id, session_id) as view_time
-    from {{ ref('stg_ga4__events') }}
-    where user_pseudo_id is not null
-        and session_id is not null
-),
-
-with_cart as (
-    select
-        *,
-        min(case when event_name = 'add_to_cart' and event_timestamp >= view_time then event_timestamp end)
-            over (partition by user_pseudo_id, session_id) as cart_time
-    from with_view
-),
-
-with_checkout as (
-    select
-        *,
-        min(case when event_name = 'begin_checkout' and event_timestamp >= cart_time then event_timestamp end)
-            over (partition by user_pseudo_id, session_id) as checkout_time
-    from with_cart
-),
-
+-- One row per session. Order is not required, because some checkouts have no add_to_cart
+-- recorded and event order is not reliable (see docs/decisions_log.md).
 -- min() picks one value in case a session has more than one.
-sessions as (
+
+with sessions as (
     select
         user_pseudo_id,
         session_id,
@@ -37,12 +11,13 @@ sessions as (
         min(device_category) as device_category,
         min(country) as country,
         min(first_medium) as first_medium,
-        min(view_time) as view_time,
-        min(cart_time) as cart_time,
-        min(checkout_time) as checkout_time,
-        min(case when event_name = 'purchase' and event_timestamp >= checkout_time then event_timestamp end)
-            as purchase_time
-    from with_checkout
+        min(case when event_name = 'view_item' then event_timestamp end) as first_view_time,
+        min(case when event_name = 'add_to_cart' then event_timestamp end) as first_cart_time,
+        min(case when event_name = 'begin_checkout' then event_timestamp end) as first_checkout_time,
+        min(case when event_name = 'purchase' then event_timestamp end) as first_purchase_time
+    from {{ ref('stg_ga4__events') }}
+    where user_pseudo_id is not null
+        and session_id is not null
     group by user_pseudo_id, session_id
 )
 
@@ -55,10 +30,10 @@ select
         else '(unknown)'
     end as visitor_type,
     case
-        when purchase_time is not null then 4
-        when checkout_time is not null then 3
-        when cart_time is not null then 2
-        when view_time is not null then 1
-        else 0
+        when first_view_time is null then 0
+        when first_purchase_time is not null then 4
+        when first_checkout_time is not null then 3
+        when first_cart_time is not null then 2
+        else 1
     end as furthest_step
 from sessions
