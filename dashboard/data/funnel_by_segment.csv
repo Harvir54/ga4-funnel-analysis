@@ -1,0 +1,45 @@
+segment,segment_value,step_number,step,sessions
+device,desktop,1,view_item,32392
+device,desktop,2,add_to_cart,9347
+device,desktop,3,begin_checkout,4173
+device,desktop,4,purchase,1987
+device,mobile,1,view_item,21883
+device,mobile,2,add_to_cart,6406
+device,mobile,3,begin_checkout,2865
+device,mobile,4,purchase,1434
+device,tablet,1,view_item,1227
+device,tablet,2,add_to_cart,344
+device,tablet,3,begin_checkout,160
+device,tablet,4,purchase,79
+visitor_type,new,1,view_item,37972
+visitor_type,new,2,add_to_cart,9163
+visitor_type,new,3,begin_checkout,3699
+visitor_type,new,4,purchase,1330
+visitor_type,returning,1,view_item,17530
+visitor_type,returning,2,add_to_cart,6934
+visitor_type,returning,3,begin_checkout,3499
+visitor_type,returning,4,purchase,2170
+first_medium,organic,1,view_item,18644
+first_medium,organic,2,add_to_cart,5023
+first_medium,organic,3,begin_checkout,2185
+first_medium,organic,4,purchase,999
+first_medium,(none),1,view_item,12737
+first_medium,(none),2,add_to_cart,3731
+first_medium,(none),3,begin_checkout,1671
+first_medium,(none),4,purchase,783
+first_medium,referral,1,view_item,10102
+first_medium,referral,2,add_to_cart,3101
+first_medium,referral,3,begin_checkout,1418
+first_medium,referral,4,purchase,749
+first_medium,<Other>,1,view_item,7719
+first_medium,<Other>,2,add_to_cart,2050
+first_medium,<Other>,3,begin_checkout,873
+first_medium,<Other>,4,purchase,363
+first_medium,(data deleted),1,view_item,4031
+first_medium,(data deleted),2,add_to_cart,1591
+first_medium,(data deleted),3,begin_checkout,799
+first_medium,(data deleted),4,purchase,490
+first_medium,cpc,1,view_item,2269
+first_medium,cpc,2,add_to_cart,601
+first_medium,cpc,3,begin_checkout,252
+first_medium,cpc,4,purchase,116

@@ -1,0 +1,5 @@
+step_number,step,sessions,users
+1,view_item,55502,45107
+2,add_to_cart,16097,13140
+3,begin_checkout,7198,6383
+4,purchase,3500,3245
