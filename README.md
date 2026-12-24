@@ -35,7 +35,7 @@ Google's public GA4 sample for the Google Merchandise Store, in BigQuery:
 |---|---|
 | `dbt/` | Data models and tests |
 | `analysis/` | SQL exploration and analysis |
-| `docs/` | Decisions log and AI workflow notes |
+| `docs/` | Findings and decisions log |
 | `dashboard/` | Dashboard files and links |
 | `pipeline/` | Python scripts |
 
