@@ -6,6 +6,16 @@
 
 Where in the purchase funnel does the Google Merchandise Store lose the most users, and why?
 
+## Answer
+
+**Before the cart.** 71% of sessions that view an item leave without adding anything to the cart.
+
+- **New visitors do worse at every step.** 36% of their checkouts end in a purchase, against 62% for returning visitors. Most of that gap comes before payment.
+- **Device makes little difference.** Desktop, mobile and tablet convert at almost the same rates.
+- **Why is not proven.** The data shows where and who. The reasons need testing on the site.
+
+Based on 55,502 sessions from 26 November 2020 to 31 January 2021. Earlier data is left out because add-to-cart was barely tracked. See [the full findings](docs/findings.md).
+
 ## Data
 
 Google's public GA4 sample for the Google Merchandise Store, in BigQuery:
@@ -43,6 +53,8 @@ Google's public GA4 sample for the Google Merchandise Store, in BigQuery:
 | `06_funnel_by_category.sql` | Is the drop worse for some product categories? |
 | `07_opportunity_sizing.sql` | Which group and step costs the most purchases? |
 | `08_weekly_trend.sql` | Is the funnel stable over time? |
+
+`02` to `07` start on 26 November 2020, except for the tracking checks. `06` found that the category data cannot be compared.
 
 **Logic tests:** `python3 -m unittest pipeline/test_funnel_logic.py` checks the funnel SQL on made-up data. It needs no BigQuery access.
 

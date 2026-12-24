@@ -14,6 +14,24 @@ Copy the template for each key decision. Newest first.
 
 ## Decisions
 
+### 2026-12-23: Start the analysis on 26 November 2020
+
+- **Question:** Which dates should the funnel use?
+- **Options:** (a) the whole dataset, from 1 November, (b) only from the day add-to-cart tracking is steady.
+- **Choice:** (b), 26 November 2020 to 31 January 2021.
+- **Why:** The daily check in `analysis/02_ordered_funnel.sql` (Q3) shows almost no `add_to_cart` events on most days before 26 November.
+- **Rejected, and why:** (a) has more data, but its cart numbers are wrong for the first weeks.
+- **Known limit:** The period includes the holidays, when people were more likely to add to cart.
+
+### 2026-12-23: Count a session as reaching a step if it did that step or a later one
+
+- **Question:** What should happen to sessions that check out with no recorded add to cart?
+- **Options:** (a) drop them, as the strict in-order funnel does, (b) treat checkout as proof that they passed the cart step.
+- **Choice:** (b).
+- **Why:** The strict funnel keeps only 2,738 of the 3,500 sessions that viewed an item and bought. The order of events is not reliable either.
+- **Rejected, and why:** (a) counts real buyers as lost.
+- **Known limit:** It cannot tell a missing event from a route that skips the cart. Both methods agree on the biggest drop.
+
 ### 2026-12-22: Test the funnel SQL locally on made-up data
 
 - **Question:** How do we know the funnel SQL counts correctly?
@@ -32,6 +50,8 @@ Copy the template for each key decision. Newest first.
 - **Rejected, and why:** (b) is smaller, but every new breakdown would need a model change.
 
 ### 2026-12-21: Count the funnel per session, with steps in order
+
+*Partly replaced on 2026-12-23: still per session, but steps no longer have to be in order.*
 
 - **Question:** What counts as moving from one funnel step to the next?
 - **Options:** (a) any user who ever did the step, (b) steps in order per user, (c) steps in order per session.
